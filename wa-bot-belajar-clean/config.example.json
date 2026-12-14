@@ -1,0 +1,16 @@
+{
+  "phone": "",
+  "label": "",
+  "active": true,
+  "prefix": "!",
+  "replies": [
+    {
+      "trigger": "ping",
+      "response": "Halo {name}, bot aktif!"
+    },
+    {
+      "trigger": "p",
+      "response": "Halo {name}. Ketik !menu untuk melihat daftar perintah."
+    }
+  ]
+}

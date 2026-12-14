@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bot WA — Verifikasi Nomor, QR & Pairing Code</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div class="max-w-6xl mx-auto p-6 space-y-6">
+    <!-- Header -->
+    <header class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">Bot Control — Verifikasi Nomor WA</h1>
+        <p class="text-sm text-slate-400">Nomor terdaftar langsung pakai. Nomor baru diarahkan ke QR Code atau Pairing Code.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="statusBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+          Menunggu
+        </span>
+        <button id="reconnectBtn" onclick="reconnectSession()" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-semibold">
+          Sambungkan Ulang
+        </button>
+        <button id="logoutBtn" onclick="logoutBot()" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold">
+          Log Out
+        </button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Kolom Kiri: Verifikasi & Tautan -->
+      <div class="space-y-6">
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h2 class="text-lg font-semibold">1. Verifikasi Nomor Bot</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              id="phoneInput"
+              type="text"
+              placeholder="628xxxxxxxxxx"
+              onkeydown="if (event.key === 'Enter') verifyPhone()"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400"
+            />
+            <input
+              id="labelInput"
+              type="text"
+              placeholder="Label / nama (opsional)"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400"
+            />
+          </div>
+          <button
+            id="verifyBtn"
+            onclick="verifyPhone()"
+            type="button"
+            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm"
+          >
+            Verifikasi &amp; Gunakan Nomor
+          </button>
+          <p id="verifyInfo" class="text-xs text-slate-400"></p>
+        </section>
+
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-lg font-semibold">2. Hubungkan Nomor Baru</h2>
+            <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+              <button id="tabQr" onclick="switchMethod('qr')" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white">
+                QR Code
+              </button>
+              <button id="tabPairing" onclick="switchMethod('pairing')" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-300">
+                Pairing Code
+              </button>
+            </div>
+          </div>
+
+          <button
+            id="connectActionBtn"
+            onclick="triggerMethodAction()"
+            type="button"
+            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm"
+          >
+            Tampilkan QR Code
+          </button>
+
+          <div id="qrBox" class="flex flex-col items-center justify-center min-h-[220px] bg-slate-950 border border-slate-800 rounded-xl p-4">
+            <p class="text-xs text-slate-500">QR Code akan muncul di sini jika dibutuhkan.</p>
+          </div>
+
+          <div id="pairingBox" class="hidden flex-col items-center justify-center min-h-[120px] bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+            <p class="text-xs text-slate-400">Kode Pairing WhatsApp:</p>
+            <div id="pairingCodeText" class="text-2xl font-mono font-bold tracking-widest text-emerald-400">-</div>
+          </div>
+
+          <p class="text-xs text-slate-500 text-center">WhatsApp &gt; Perangkat Tertaut &gt; Tautkan Perangkat</p>
+        </section>
+      </div>
+
+      <!-- Kolom Kanan: Pengaturan & Auto-Reply -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h2 class="text-lg font-semibold">Pengaturan Bot &amp; Auto-Reply</h2>
+
+        <label class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 cursor-pointer">
+          <span class="text-sm font-medium">Bot Aktif Membalas</span>
+          <input id="activeToggle" type="checkbox" class="w-4 h-4 accent-emerald-500" />
+        </label>
+
+        <div>
+          <label for="prefixInput" class="block text-xs text-slate-400 mb-1">Prefix Perintah</label>
+          <input
+            id="prefixInput"
+            type="text"
+            placeholder="Contoh: ! atau kosongkan"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-emerald-400"
+          />
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-400">Auto-Reply</span>
+            <button onclick="addReplyRow()" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">
+              + Tambah
+            </button>
+          </div>
+          <p class="text-xs text-slate-500">Gunakan <code class="text-slate-300">{name}</code> untuk nama pengirim.</p>
+          <div id="repliesList" class="space-y-2"></div>
+        </div>
+
+        <button
+          id="saveConfigBtn"
+          onclick="saveConfig()"
+          type="button"
+          class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm"
+        >
+          Simpan Pengaturan
+        </button>
+        <p id="configInfo" class="text-xs text-slate-400"></p>
+      </section>
+    </div>
+
+    <!-- Log Aktivitas -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+      <h2 class="text-lg font-semibold">Log Aktivitas</h2>
+      <div id="logBox" class="h-52 overflow-y-auto bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs space-y-1 text-slate-300"></div>
+    </section>
+  </div>
+
+  <script>
+    const statusBadge = document.getElementById("statusBadge");
+    const phoneInput = document.getElementById("phoneInput");
+    const labelInput = document.getElementById("labelInput");
+    const verifyInfo = document.getElementById("verifyInfo");
+    const qrBox = document.getElementById("qrBox");
+    const pairingBox = document.getElementById("pairingBox");
+    const pairingCodeText = document.getElementById("pairingCodeText");
+    const tabQr = document.getElementById("tabQr");
+    const tabPairing = document.getElementById("tabPairing");
+    const connectActionBtn = document.getElementById("connectActionBtn");
+    const activeToggle = document.getElementById("activeToggle");
+    const prefixInput = document.getElementById("prefixInput");
+    const repliesList = document.getElementById("repliesList");
+    const configInfo = document.getElementById("configInfo");
+    const logBox = document.getElementById("logBox");
+
+    const socket = typeof io === "function" ? io() : null;
+    let currentMethod = "qr";
+    let activePhone = "";
+
+    function applyStatusBadge(st) {
+      const text = String(st || "Menunggu");
+      const lower = text.toLowerCase();
+      statusBadge.textContent = text;
+
+      if (lower.includes("terhubung")) {
+        statusBadge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      } else if (lower.includes("sesi terputus") || lower.includes("terputus") || lower.includes("428")) {
+        statusBadge.textContent = "sesi terputus — sambungkan ulang";
+        statusBadge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30";
+        verifyInfo.textContent = "sesi terputus — silakan klik Sambungkan Ulang.";
+      } else {
+        statusBadge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30";
+      }
+    }
+
+    function appendLog(line) {
+      const text = String(line || "");
+      const div = document.createElement("div");
+      if (text.includes("428") || text.toLowerCase().includes("terputus")) {
+        div.textContent = text.includes("sesi terputus") ? text : `${text} -> sesi terputus — sambungkan ulang.`;
+      } else {
+        div.textContent = text;
+      }
+      logBox.appendChild(div);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    async function postJson(url, payload) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload || {})
+      });
+      const text = await res.text();
+      return JSON.parse(text);
+    }
+
+    function switchMethod(method) {
+      currentMethod = method;
+      if (method === "pairing") {
+        tabPairing.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white";
+        tabQr.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-300";
+        qrBox.classList.add("hidden");
+        pairingBox.classList.remove("hidden");
+        pairingBox.classList.add("flex");
+        connectActionBtn.textContent = "Minta Pairing Code";
+      } else {
+        tabQr.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white";
+        tabPairing.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-300";
+        pairingBox.classList.add("hidden");
+        pairingBox.classList.remove("flex");
+        qrBox.classList.remove("hidden");
+        connectActionBtn.textContent = "Tampilkan QR Code";
+      }
+    }
+
+    function addReplyRow(trigger = "", response = "") {
+      const row = document.createElement("div");
+      row.className = "grid grid-cols-1 sm:grid-cols-5 gap-2 reply-row";
+      row.innerHTML = `
+        <input type="text" placeholder="Pemicu" value="${String(trigger).replace(/"/g, "&quot;")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs reply-trigger" />
+        <input type="text" placeholder="Balasan" value="${String(response).replace(/"/g, "&quot;")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs reply-response" />
+        <button type="button" onclick="this.parentElement.remove()" class="px-2.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-semibold">
+          Hapus
+        </button>
+      `;
+      repliesList.appendChild(row);
+    }
+
+    function renderConfig(cfg) {
+      if (!cfg) return;
+      activeToggle.checked = Boolean(cfg.active);
+      prefixInput.value = cfg.prefix || "";
+      repliesList.innerHTML = "";
+      const list = Array.isArray(cfg.replies) ? cfg.replies : [];
+      for (const item of list) {
+        addReplyRow(item.trigger || "", item.response || "");
+      }
+      if (cfg.phone && !phoneInput.value) {
+        phoneInput.value = cfg.phone;
+        activePhone = cfg.phone;
+      }
+      if (cfg.label && !labelInput.value) {
+        labelInput.value = cfg.label;
+      }
+    }
+
+    async function verifyPhone() {
+      const phone = phoneInput.value.trim();
+      const label = labelInput.value.trim();
+      if (!phone) {
+        verifyInfo.textContent = "Masukkan nomor WhatsApp terlebih dahulu.";
+        return;
+      }
+      activePhone = phone;
+      verifyInfo.textContent = `Memverifikasi nomor ${phone}...`;
+      try {
+        const data = await postJson("/api/verify-phone", { phone, label });
+        verifyInfo.textContent = data.message || "Nomor diproses.";
+      } catch (err) {
+        verifyInfo.textContent = "Gagal memverifikasi nomor: " + err.message;
+      }
+    }
+
+    async function requestQr() {
+      const phone = phoneInput.value.trim() || activePhone;
+      if (!phone) {
+        verifyInfo.textContent = "Masukkan nomor WhatsApp terlebih dahulu.";
+        return;
+      }
+      activePhone = phone;
+      qrBox.innerHTML = `<p class="text-xs text-slate-400">Membuat QR Code untuk ${phone}...</p>`;
+      try {
+        const data = await postJson("/api/request-qr", { phone });
+        if (data.qrDataUrl) {
+          qrBox.innerHTML = `<img src="${data.qrDataUrl}" alt="QR Code" class="w-48 h-48 rounded-lg bg-white p-2" />`;
+        } else {
+          qrBox.innerHTML = `<p class="text-xs text-slate-400">${data.message || "Menunggu QR Code..."}</p>`;
+        }
+      } catch (err) {
+        qrBox.innerHTML = `<p class="text-xs text-rose-400">Gagal memuat QR: ${err.message}</p>`;
+      }
+    }
+
+    async function requestPairing() {
+      const phone = phoneInput.value.trim() || activePhone;
+      if (!phone) {
+        verifyInfo.textContent = "Masukkan nomor WhatsApp terlebih dahulu.";
+        return;
+      }
+      activePhone = phone;
+      pairingCodeText.textContent = "...";
+      try {
+        const data = await postJson("/api/request-pairing", { phone });
+        pairingCodeText.textContent = data.pairingCode || data.message || "-";
+      } catch (err) {
+        pairingCodeText.textContent = "Error";
+        verifyInfo.textContent = "Gagal meminta pairing code: " + err.message;
+      }
+    }
+
+    async function triggerMethodAction() {
+      if (currentMethod === "pairing") {
+        await requestPairing();
+      } else {
+        await requestQr();
+      }
+    }
+
+    async function reconnectSession() {
+      const phone = phoneInput.value.trim() || activePhone;
+      if (!phone) {
+        applyStatusBadge("sesi terputus — sambungkan ulang");
+        verifyInfo.textContent = "sesi terputus — isi nomor WhatsApp lalu klik Sambungkan Ulang.";
+        return;
+      }
+      activePhone = phone;
+      verifyInfo.textContent = `Menyambungkan ulang ${phone}...`;
+      try {
+        const data = await postJson("/api/reconnect", { phone, method: currentMethod });
+        verifyInfo.textContent = data.message || `Menyambungkan ulang ${phone}...`;
+        if (data.qrDataUrl) {
+          qrBox.innerHTML = `<img src="${data.qrDataUrl}" alt="QR Code" class="w-48 h-48 rounded-lg bg-white p-2" />`;
+        }
+        if (data.pairingCode) {
+          pairingCodeText.textContent = data.pairingCode;
+        }
+      } catch (err) {
+        applyStatusBadge("sesi terputus — sambungkan ulang");
+        verifyInfo.textContent = "Gagal menyambungkan ulang: " + err.message;
+      }
+    }
+
+    async function logoutBot() {
+      const phone = phoneInput.value.trim() || activePhone;
+      try {
+        const data = await postJson("/api/logout", { phone });
+        applyStatusBadge("sesi terputus — sambungkan ulang");
+        verifyInfo.textContent = data.message || "sesi terputus — silakan sambungkan ulang.";
+      } catch (err) {
+        verifyInfo.textContent = "Gagal logout: " + err.message;
+      }
+    }
+
+    async function saveConfig() {
+      const replies = [];
+      document.querySelectorAll(".reply-row").forEach((row) => {
+        const trigger = row.querySelector(".reply-trigger")?.value.trim() || "";
+        const response = row.querySelector(".reply-response")?.value.trim() || "";
+        if (trigger && response) {
+          replies.push({ trigger, response });
+        }
+      });
+
+      try {
+        const data = await postJson("/api/config", {
+          active: activeToggle.checked,
+          prefix: prefixInput.value.trim(),
+          replies
+        });
+        configInfo.textContent = data.message || "Pengaturan tersimpan.";
+      } catch (err) {
+        configInfo.textContent = "Gagal menyimpan pengaturan: " + err.message;
+      }
+    }
+
+    if (socket) {
+      socket.on("status", (st) => applyStatusBadge(st));
+      socket.on("qr", (qrDataUrl) => {
+        if (qrDataUrl) {
+          qrBox.innerHTML = `<img src="${qrDataUrl}" alt="QR Code" class="w-48 h-48 rounded-lg bg-white p-2" />`;
+        }
+      });
+      socket.on("pairing", (code) => {
+        if (code) pairingCodeText.textContent = code;
+      });
+      socket.on("log", (msg) => appendLog(msg));
+      socket.on("config", (cfg) => renderConfig(cfg));
+      socket.on("init", (payload) => {
+        if (!payload) return;
+        if (payload.status) applyStatusBadge(payload.status);
+        if (payload.phone) {
+          activePhone = payload.phone;
+          if (!phoneInput.value) phoneInput.value = payload.phone;
+        }
+        if (payload.config) renderConfig(payload.config);
+        if (payload.qrDataUrl) {
+          qrBox.innerHTML = `<img src="${payload.qrDataUrl}" alt="QR Code" class="w-48 h-48 rounded-lg bg-white p-2" />`;
+        }
+        if (payload.pairingCode) {
+          pairingCodeText.textContent = payload.pairingCode;
+        }
+        if (Array.isArray(payload.logs)) {
+          logBox.innerHTML = "";
+          payload.logs.forEach(appendLog);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
