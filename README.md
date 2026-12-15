@@ -8,7 +8,8 @@ Bot WhatsApp berbasis **Node.js** dan **@whiskeysockets/baileys** yang dilengkap
 - `!waktu` — Menampilkan tanggal dan jam server saat ini
 - `!hitung <a op b>` — Kalkulator dua angka sederhana (`+`, `-`, `*`, `/`)
 - `!info` — Menampilkan informasi chat dan pengirim
-- `sa` / `stickeraudio` — Kirim atau *reply* **video** atau **foto** untuk dijadikan stiker audio (`PTT` OGG Opus); tambahkan `mp3` (contoh: `sa mp3` atau `stickeraudio mp3`) untuk mengirim file **MP3**
+- `!sa` / `!stickeraudio` / `!sa -dur 30` — Maksimal request durasi (!sa -dur 60) 60s, default (!sa) 10s. Kirim atau *reply* **video** atau **foto** untuk dijadikan stiker audio (`PTT` OGG Opus);
+- `!photolive` / `!photolive -loop 3` - Maksimal looping 1 ~ 10
 
 > **Catatan `ffmpeg`:** Fitur `sa` / `stickeraudio` membutuhkan **`ffmpeg`** terinstal di sistem/server agar dapat mengekstrak audio dari video dan mengonversi format ke OGG/MP3.
 
