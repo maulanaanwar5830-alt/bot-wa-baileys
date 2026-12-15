@@ -1,0 +1,28 @@
+{
+  "phone": "6282341752809",
+  "label": "Rsyah001",
+  "active": true,
+  "prefix": "!",
+  "replies": [
+    {
+      "trigger": "ping",
+      "response": "Halo {name}, bot aktif!"
+    },
+    {
+      "trigger": "p",
+      "response": "Halo {name}. Ketik !menu untuk melihat daftar perintah."
+    },
+    {
+      "trigger": "hello",
+      "response": "Halo {name}. Ketik !menu untuk melihat daftar perintah."
+    },
+    {
+      "trigger": "hai",
+      "response": "Halo {name}. Ketik !menu untuk melihat daftar perintah."
+    },
+    {
+      "trigger": "helo",
+      "response": "Halo {name}. Ketik !menu untuk melihat daftar perintah."
+    }
+  ]
+}
